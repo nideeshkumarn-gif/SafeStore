@@ -1,12 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A document with a gold lock badge. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#E3B76B"
-        android:pathData="M54,28 L76,36 L76,52 C76,66 66.5,76.5 54,81 C41.5,76.5 32,66 32,52 L32,36 Z" />
-    <path
-        android:fillColor="#0D4A4A"
-        android:pathData="M54,44 C57.9,44 61,47.1 61,51 C61,53.6 59.6,55.8 57.5,57 L59,67 L49,67 L50.5,57 C48.4,55.8 47,53.6 47,51 C47,47.1 50.1,44 54,44 Z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:translateY="0.8">
+        <group android:rotation="-10" android:pivotX="43" android:pivotY="52">
+            <path
+                android:fillColor="#8F9BFF"
+                android:fillAlpha="0.45"
+                android:pathData="M30,34 Q30,30 34,30 H52 Q56,30 56,34 V70 Q56,74 52,74 H34 Q30,74 30,70 Z" />
+        </group>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M40,27 H60 L72,39 V75 Q72,80 67,80 H40 Q35,80 35,75 V32 Q35,27 40,27 Z" />
+        <path
+            android:fillColor="#C9CFFF"
+            android:pathData="M60,27 V35 Q60,39 64,39 H72 Z" />
+        <path
+            android:fillColor="#D6DAF5"
+            android:pathData="M41,45 H58 V48.5 H41 Z M41,52 H64 V55.5 H41 Z M41,59 H54 V62.5 H41 Z" />
+        <path
+            android:fillColor="#FFB938"
+            android:strokeColor="#14185C"
+            android:strokeWidth="2.4"
+            android:pathData="M55,71 A13,13 0 1,0 81,71 A13,13 0 1,0 55,71 Z" />
+        <path
+            android:strokeColor="#14185C"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round"
+            android:pathData="M63.8,69.5 V66.8 A4.2,4.2 0 0,1 72.2,66.8 V69.5" />
+        <path
+            android:fillColor="#14185C"
+            android:pathData="M62.5,70 H73.5 Q75,70 75,71.5 V77 Q75,78.5 73.5,78.5 H62.5 Q61,78.5 61,77 V71.5 Q61,70 62.5,70 Z" />
+        <path
+            android:fillColor="#FFB938"
+            android:pathData="M66.4,73.6 A1.6,1.6 0 1,0 69.6,73.6 A1.6,1.6 0 1,0 66.4,73.6 Z M67.3,74 H68.7 L69.1,76.6 H66.9 Z" />
+    </group>
 </vector>

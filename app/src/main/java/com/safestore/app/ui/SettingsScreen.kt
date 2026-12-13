@@ -170,7 +170,7 @@ fun SettingsScreen(vault: Vault, onBack: (() -> Unit)?) {
                 }
             }
             Text(
-                "A backup opens only with the master password that was in use when it was made. " +
+                "A backup opens with the master password that was in use when it was made, or with your recovery key. " +
                     "Fingerprint settings are not included — turn it on again after restoring on a new phone.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -214,8 +214,9 @@ fun SettingsScreen(vault: Vault, onBack: (() -> Unit)?) {
 
     restoreUri?.let { uri ->
         PasswordPromptDialog(
-            title = "Backup password",
-            message = "Enter the master password that was used when this backup was created.",
+            title = "Open backup",
+            message = "Enter the master password that was in use when this backup was made, " +
+                "or your recovery key (works for backups made with this version or later).",
             onDismiss = { restoreUri = null },
         ) { pw ->
             restoreUri = null

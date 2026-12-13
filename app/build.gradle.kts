@@ -1,8 +1,26 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// One permanent signing key, so every new version installs over the old one and keeps the vault.
+// Locally: keystore.properties + safestore.jks in the project folder (never committed).
+// On GitHub: the SIGNING_KEYSTORE_B64 and SIGNING_PASSWORD repository secrets.
+val signingProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val signingStorePath: String? = System.getenv("SIGNING_KEYSTORE_PATH")
+    ?: signingProps.getProperty("storeFile")?.let { rootProject.file(it).path }
+val signingPassword: String? = System.getenv("SIGNING_PASSWORD")?.takeIf { it.isNotEmpty() }
+    ?: signingProps.getProperty("password")
+val hasSharedKey = signingStorePath != null && signingPassword != null && file(signingStorePath).exists()
+
+// Grows by one every minute, so a newer build always counts as an update.
+val autoVersionCode = (System.currentTimeMillis() / 60_000L - 29_453_760L).toInt()
 
 android {
     namespace = "com.safestore.app"
@@ -12,12 +30,27 @@ android {
         applicationId = "com.safestore.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = autoVersionCode
+        versionName = "1.4"
+    }
+
+    signingConfigs {
+        if (hasSharedKey) {
+            create("shared") {
+                storeFile = file(signingStorePath!!)
+                storePassword = signingPassword
+                keyAlias = "safestore"
+                keyPassword = signingPassword
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (hasSharedKey) signingConfig = signingConfigs.getByName("shared")
+        }
         release {
+            if (hasSharedKey) signingConfig = signingConfigs.getByName("shared")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

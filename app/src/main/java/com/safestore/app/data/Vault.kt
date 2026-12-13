@@ -37,7 +37,7 @@ import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 
-class WrongPasswordException : Exception("Wrong password for this backup")
+class WrongPasswordException : Exception("Wrong password or recovery key for this backup")
 class InvalidBackupException : Exception("This file is not a SafeStore backup")
 
 /**
@@ -573,6 +573,7 @@ class Vault(private val context: Context) {
                     zip.closeEntry()
                 }
                 add(keysFile, "keys.json")
+                if (recoveryFile.exists()) add(recoveryFile, "recovery.json")
                 add(metaFile, "meta.enc")
                 blobDir.listFiles()?.filter { it.name.endsWith(".bin") }?.forEach { add(it, "files/${it.name}") }
                 thumbDir.listFiles()?.filter { it.name.endsWith(".bin") }?.forEach { add(it, "thumbs/${it.name}") }
@@ -605,7 +606,18 @@ class Vault(private val context: Context) {
                 val keys = File(tmp, "keys.json")
                 val meta = File(tmp, "meta.enc")
                 if (!keys.exists() || !meta.exists()) throw InvalidBackupException()
-                val backupKey = unwrap(readKeys(keys), password) ?: throw WrongPasswordException()
+                // Opens with the backup's password, or (backups from v1.4 on) with its recovery key.
+                val backupKey = unwrap(readKeys(keys), password)
+                    ?: File(tmp, "recovery.json").takeIf { it.exists() }?.let { f ->
+                        runCatching {
+                            val o = JSONObject(f.readText())
+                            unwrap(
+                                Keys(b64d(o.getString("salt")), o.getInt("iterations"), b64d(o.getString("wrapped"))),
+                                normalizeRecovery(String(password)),
+                            )
+                        }.getOrNull()
+                    }
+                    ?: throw WrongPasswordException()
                 val incoming = parseVaultData(Crypto.decrypt(backupKey, meta.readBytes()))
 
                 val cur = data
