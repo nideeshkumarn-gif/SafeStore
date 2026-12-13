@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -254,17 +256,17 @@ fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> 
                     }
                 }
 
-                // Tools sit right under the picture: symbols only.
+                // Tools sit right under the picture: Left / Reset / Right.
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 ) {
-                    EditorTool(Icons.Rounded.RotateLeft, "Rotate left") { rotate(-90f) }
-                    EditorTool(Icons.Rounded.RestartAlt, "Reset") {
+                    EditorTool("Left", filled = false) { rotate(-90f) }
+                    EditorTool("Reset", filled = true) {
                         working = source
                         resetTick += 1
                     }
-                    EditorTool(Icons.Rounded.RotateRight, "Rotate right") { rotate(90f) }
+                    EditorTool("Right", filled = false) { rotate(90f) }
                 }
             }
         }
@@ -272,14 +274,24 @@ fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> 
 }
 
 @Composable
-private fun EditorTool(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun EditorTool(label: String, filled: Boolean, onClick: () -> Unit) {
+    val gold = Color(0xFFE3B76B) // fixed gold: the editor is always dark
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
     Box(
-        Modifier.pressScale(press, 0.9f).size(56.dp).clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
+        Modifier.pressScale(press, 0.94f).width(96.dp).height(48.dp).clip(shape)
+            .then(
+                if (filled) Modifier.background(gold)
+                else Modifier.border(1.5.dp, gold, shape)
+            )
             .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(28.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (filled) Color(0xFF2B1E05) else gold,
+        )
     }
 }
