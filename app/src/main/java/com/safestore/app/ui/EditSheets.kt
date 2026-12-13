@@ -88,9 +88,15 @@ fun DocumentSheet(
         if (title.isBlank() && fresh.isNotEmpty()) title = vault.displayName(fresh.first()).substringBeforeLast('.')
         pending.addAll(fresh)
     }
+    var enhancing by remember { mutableStateOf(false) }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = cameraUri
-        if (ok && u != null) pending.add(u)
+        if (ok && u != null) scope.launch {
+            enhancing = true
+            vault.enhanceScan(u)
+            enhancing = false
+            pending.add(u)
+        }
     }
 
     fun launchCamera() {
@@ -331,6 +337,7 @@ fun DocumentSheet(
         )
     }
     if (openingEditor) BusyDialog("Opening image…")
+    if (enhancing) BusyDialog("Enhancing scan…")
 
     if (pickFolder) {
         FolderPickerDialog(folders, current = folderId, title = "Choose a folder", onDismiss = { pickFolder = false }) { id ->

@@ -81,7 +81,11 @@ fun DocumentScreen(vault: Vault, docId: String, onBack: () -> Unit) {
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { addPages(it) }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = cameraUri
-        if (ok && u != null) addPages(listOf(u))
+        if (ok && u != null) scope.launch {
+            adding = true
+            vault.enhanceScan(u)
+            addPages(listOf(u))
+        }
     }
 
     fun editPage(part: DocFile) {

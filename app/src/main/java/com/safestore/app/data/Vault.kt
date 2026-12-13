@@ -574,7 +574,37 @@ class Vault(private val context: Context) {
 
     fun newCameraUri(): Uri {
         val f = File(cacheSub("camera"), "Photo_${System.currentTimeMillis()}.jpg")
-        return FileProvider.getUriForFile(context, "${context.packageName}.files", f)
+        return FileProvider.getUriForFile(context, "${context.packageName}.files", f).also { cameraFiles[it] = f }
+    }
+
+    private val cameraFiles = mutableMapOf<Uri, File>()
+    private val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    /** Clean up camera scans automatically (Settings → Auto-enhance scans). */
+    var autoEnhance by mutableStateOf(settings.getBoolean("auto_enhance", true))
+        private set
+
+    fun setAutoEnhance(on: Boolean) {
+        autoEnhance = on
+        settings.edit().putBoolean("auto_enhance", on).apply()
+    }
+
+    /** Enhances a just-taken camera photo in place (see [Media.enhanceDocument]). */
+    suspend fun enhanceScan(uri: Uri) {
+        if (!autoEnhance) return
+        val f = cameraFiles[uri] ?: return
+        withContext(Dispatchers.Default) {
+            runCatching {
+                val raw = Media.decodeImage(f.readBytes(), SCAN_MAX_DIM) ?: return@runCatching
+                val s = SCAN_MAX_DIM.toFloat() / maxOf(raw.width, raw.height)
+                val bmp = if (s < 1f) {
+                    Bitmap.createScaledBitmap(raw, (raw.width * s).toInt(), (raw.height * s).toInt(), true)
+                } else raw
+                val out = Media.enhanceDocument(bmp)
+                val bytes = Media.toJpeg(out, 90)
+                withContext(Dispatchers.IO) { atomicWrite(f, bytes) }
+            }
+        }
     }
 
     fun clearCamera() {
@@ -704,6 +734,7 @@ class Vault(private val context: Context) {
     companion object {
         const val MAX_FILE = 50L * 1024 * 1024
         const val EDIT_MAX_DIM = 3000
+        const val SCAN_MAX_DIM = 2600
         const val RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     }
 }

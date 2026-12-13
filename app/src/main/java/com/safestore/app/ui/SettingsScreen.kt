@@ -129,6 +129,17 @@ fun SettingsScreen(vault: Vault, onBack: (() -> Unit)?) {
                 SettingRow(Icons.Rounded.VisibilityOff, "Screen privacy", "Screenshots and recent-apps previews are blocked")
             }
 
+            GroupTitle("Scanning")
+            Group {
+                SettingRow(
+                    Icons.Rounded.AutoFixHigh, "Auto-enhance scans",
+                    "Photos taken in SafeStore get whiter paper, darker text and no shadows. ID cards and coloured pages keep their colours.",
+                    trailing = {
+                        Switch(checked = vault.autoEnhance, onCheckedChange = { vault.setAutoEnhance(it) })
+                    },
+                )
+            }
+
             GroupTitle("Reminders")
             Group {
                 SettingRow(

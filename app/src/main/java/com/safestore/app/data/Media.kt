@@ -41,6 +41,120 @@ object Media {
         0
     }
 
+    /**
+     * Makes a photographed document easier to read: evens out shadows and uneven light,
+     * removes yellow/blue colour casts, whitens the paper and darkens the text.
+     * Photos that are not paper-like (ID cards, coloured pages) only get a gentle
+     * contrast boost, so their colours are kept.
+     */
+    fun enhanceDocument(src: Bitmap): Bitmap {
+        val bmp = if (src.config == Bitmap.Config.ARGB_8888) src else src.copy(Bitmap.Config.ARGB_8888, false)
+        val w = bmp.width
+        val h = bmp.height
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+
+        // 1. Estimate the paper colour everywhere: shrink, then "max" filter wipes out the text.
+        val sw = max(8, w / 24)
+        val sh = max(8, h / 24)
+        var sp = IntArray(sw * sh)
+        Bitmap.createScaledBitmap(bmp, sw, sh, true).getPixels(sp, 0, sw, 0, 0, sw, sh)
+        repeat(3) { sp = maxFilter(sp, sw, sh) }
+        sp = boxBlur(sp, sw, sh)
+        val bg = IntArray(w * h)
+        Bitmap.createScaledBitmap(Bitmap.createBitmap(sp, sw, sh, Bitmap.Config.ARGB_8888), w, h, true)
+            .getPixels(bg, 0, w, 0, 0, w, h)
+
+        // Is it paper? Bright, nearly grey background → full clean-up. Otherwise a gentle one.
+        var lumSum = 0L
+        var satSum = 0L
+        for (c in sp) {
+            val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+            val mx = maxOf(r, g, b); val mn = minOf(r, g, b)
+            lumSum += (r * 299 + g * 587 + b * 114) / 1000
+            satSum += if (mx == 0) 0 else (mx - mn) * 255 / mx
+        }
+        val bgLum = lumSum / sp.size
+        val bgSat = satSum / sp.size
+        val strength = when {
+            bgLum > 120 && bgSat < 70 -> 1f
+            bgLum > 90 && bgSat < 110 -> 0.5f
+            else -> 0f
+        }
+
+        // 2. Divide by the paper colour (removes shadows and colour cast), blended by strength.
+        val hist = IntArray(256)
+        for (i in px.indices) {
+            val c = px[i]
+            val b0 = bg[i]
+            var r = (c shr 16) and 255; var g = (c shr 8) and 255; var b = c and 255
+            if (strength > 0f) {
+                val nr = minOf(255, r * 255 / maxOf(((b0 shr 16) and 255), 100))
+                val ng = minOf(255, g * 255 / maxOf(((b0 shr 8) and 255), 100))
+                val nb = minOf(255, b * 255 / maxOf((b0 and 255), 100))
+                r = (r + (nr - r) * strength).toInt()
+                g = (g + (ng - g) * strength).toInt()
+                b = (b + (nb - b) * strength).toInt()
+            }
+            px[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            hist[(r * 299 + g * 587 + b * 114) / 1000]++
+        }
+
+        // 3. Levels: stretch so the darkest ink is near black and paper is white,
+        //    with a slight curve that deepens text strokes.
+        val total = px.size
+        fun percentile(p: Double): Int {
+            var acc = 0L
+            val target = (total * p).toLong()
+            for (v in 0..255) { acc += hist[v]; if (acc >= target) return v }
+            return 255
+        }
+        val lo = percentile(0.01).coerceAtMost(90)
+        val hi = maxOf(percentile(if (strength > 0f) 0.90 else 0.995), lo + 60).coerceAtMost(255)
+        val gamma = if (strength > 0f) 1.25 else 1.08
+        val lut = IntArray(256) { v ->
+            val t = ((v - lo).toDouble() / (hi - lo)).coerceIn(0.0, 1.0)
+            (Math.pow(t, gamma) * 255).toInt().coerceIn(0, 255)
+        }
+        for (i in px.indices) {
+            val c = px[i]
+            px[i] = (0xFF shl 24) or (lut[(c shr 16) and 255] shl 16) or (lut[(c shr 8) and 255] shl 8) or lut[c and 255]
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun maxFilter(p: IntArray, w: Int, h: Int): IntArray {
+        val out = IntArray(p.size)
+        for (y in 0 until h) for (x in 0 until w) {
+            var r = 0; var g = 0; var b = 0
+            for (dy in -1..1) {
+                val yy = (y + dy).coerceIn(0, h - 1)
+                for (dx in -1..1) {
+                    val c = p[yy * w + (x + dx).coerceIn(0, w - 1)]
+                    r = maxOf(r, (c shr 16) and 255); g = maxOf(g, (c shr 8) and 255); b = maxOf(b, c and 255)
+                }
+            }
+            out[y * w + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        return out
+    }
+
+    private fun boxBlur(p: IntArray, w: Int, h: Int, rad: Int = 2): IntArray {
+        val out = IntArray(p.size)
+        for (y in 0 until h) for (x in 0 until w) {
+            var r = 0; var g = 0; var b = 0; var n = 0
+            for (dy in -rad..rad) {
+                val yy = (y + dy).coerceIn(0, h - 1)
+                for (dx in -rad..rad) {
+                    val c = p[yy * w + (x + dx).coerceIn(0, w - 1)]
+                    r += (c shr 16) and 255; g += (c shr 8) and 255; b += c and 255; n++
+                }
+            }
+            out[y * w + x] = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+        }
+        return out
+    }
+
     /** JPEG bytes for an edited page; transparent areas become white. */
     fun toJpeg(bmp: Bitmap, quality: Int = 92): ByteArray {
         val flat = if (bmp.hasAlpha()) {
