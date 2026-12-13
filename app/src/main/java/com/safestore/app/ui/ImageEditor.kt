@@ -6,7 +6,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -166,18 +168,6 @@ fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> 
                     Button(onClick = { finish() }, shape = RoundedCornerShape(14.dp)) { Text("Done") }
                 }
 
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    EditorTool(Icons.Rounded.RotateLeft, "Rotate left") { rotate(-90f) }
-                    EditorTool(Icons.Rounded.RotateRight, "Rotate right") { rotate(90f) }
-                    EditorTool(Icons.Rounded.RestartAlt, "Reset") {
-                        working = source
-                        resetTick += 1
-                    }
-                }
-
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                     val cw = constraints.maxWidth.toFloat()
                     val ch = constraints.maxHeight.toFloat()
@@ -264,12 +254,18 @@ fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> 
                     }
                 }
 
-                Text(
-                    "Drag the corners or edges to crop",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.65f),
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 12.dp),
-                )
+                // Tools sit right under the picture: symbols only.
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+                ) {
+                    EditorTool(Icons.Rounded.RotateLeft, "Rotate left") { rotate(-90f) }
+                    EditorTool(Icons.Rounded.RestartAlt, "Reset") {
+                        working = source
+                        resetTick += 1
+                    }
+                    EditorTool(Icons.Rounded.RotateRight, "Rotate right") { rotate(90f) }
+                }
             }
         }
     }
@@ -277,13 +273,13 @@ fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> 
 
 @Composable
 private fun EditorTool(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(
+        Modifier.pressScale(press, 0.9f).size(56.dp).clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.12f))
+            .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, tint = Color.White)
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(28.dp))
     }
 }

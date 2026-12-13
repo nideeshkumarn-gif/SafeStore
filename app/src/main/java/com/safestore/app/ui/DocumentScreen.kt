@@ -14,7 +14,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -206,6 +208,11 @@ fun DocumentScreen(vault: Vault, docId: String, onBack: () -> Unit) {
         ) {
             item { InfoCard(doc, folder) }
             val items = pages?.items
+            if (items != null && doc.files.size > 1 && !adding) {
+                item(key = "arrange") {
+                    ArrangePages(doc, items) { ids -> scope.launch { vault.reorderPages(doc.id, ids) } }
+                }
+            }
             if (items == null || adding) {
                 item {
                     Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
@@ -415,4 +422,77 @@ fun FolderPickerDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** A row of small page thumbnails. Hold one and drag it to change the page order. */
+@Composable
+private fun ArrangePages(doc: VaultDoc, items: List<PageItem>, onSave: (List<String>) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val order = remember(doc.files) { mutableStateListOf<DocFile>().apply { addAll(doc.files) } }
+    val listState = rememberLazyListState()
+    val reorder = rememberListReorder(
+        state = listState,
+        vertical = false,
+        isItem = { it is String && it.startsWith("f:") },
+        onMove = { a, b ->
+            val from = order.indexOfFirst { "f:${it.id}" == a }
+            val to = order.indexOfFirst { "f:${it.id}" == b }
+            if (from >= 0 && to >= 0) order.add(to, order.removeAt(from))
+        },
+        onDrop = { onSave(order.map { it.id }) },
+    )
+    Surface(shape = RoundedCornerShape(20.dp), color = cs.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Page order", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Hold a page and drag it to rearrange",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            LazyRow(
+                state = listState,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+            ) {
+                itemsIndexed(order, key = { _, f -> "f:${f.id}" }) { i, f ->
+                    val key = "f:${f.id}"
+                    Box(
+                        (if (reorder.isDragging(key)) Modifier else Modifier.animateItem())
+                            .reorderable(reorder, key)
+                    ) {
+                        PageThumb(items.firstOrNull { it.file.id == f.id }, i + 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageThumb(item: PageItem?, number: Int) {
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.width(72.dp).height(96.dp).clip(RoundedCornerShape(12.dp)).background(cs.surfaceVariant)) {
+        when (item) {
+            is PageItem.ImagePage -> Image(
+                item.bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            )
+            is PageItem.PdfPage -> {
+                val bmp by produceState<Bitmap?>(null, item) {
+                    value = withContext(Dispatchers.IO) { runCatching { item.source.render(item.index, 200) }.getOrNull() }
+                }
+                bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    ?: Icon(Icons.Rounded.PictureAsPdf, null, tint = cs.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
+            }
+            else -> Icon(Icons.Rounded.Description, null, tint = cs.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
+        }
+        Text(
+            "$number",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.BottomStart).padding(5.dp)
+                .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+        )
+    }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -197,6 +198,9 @@ fun DocumentSheet(
                             uris = pending.toList(),
                             onEdit = { startEdit(it) },
                             onRemove = { i -> if (i in pending.indices) pending.removeAt(i) },
+                            onMove = { from, to ->
+                                if (from in pending.indices && to in pending.indices) pending.add(to, pending.removeAt(from))
+                            },
                             onCamera = { launchCamera() },
                             onFiles = { launchFiles() },
                         )
@@ -398,9 +402,22 @@ private fun PagesStrip(
     uris: List<Uri>,
     onEdit: (Int) -> Unit,
     onRemove: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
     onCamera: () -> Unit,
     onFiles: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    val keys = uris.map { "page:$it" }
+    val reorder = rememberListReorder(
+        state = listState,
+        vertical = false,
+        isItem = { it is String && it.startsWith("page:") },
+        onMove = { a, b ->
+            val from = keys.indexOf(a)
+            val to = keys.indexOf(b)
+            if (from >= 0 && to >= 0) onMove(from, to)
+        },
+    )
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Pages", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -411,14 +428,25 @@ private fun PagesStrip(
             )
         }
         Text(
-            "Tap a photo to rotate or crop it",
+            if (uris.size > 1) "Tap a photo to rotate or crop · hold and drag to reorder"
+            else "Tap a photo to rotate or crop it",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(uris) { i, uri ->
-                PageCard(uri, i + 1, onEdit = { onEdit(i) }, onRemove = { onRemove(i) })
+        LazyRow(
+            state = listState,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 6.dp),
+        ) {
+            itemsIndexed(uris, key = { _, uri -> "page:$uri" }) { i, uri ->
+                val key = "page:$uri"
+                Box(
+                    (if (reorder.isDragging(key)) Modifier else Modifier.animateItem())
+                        .reorderable(reorder, key, enabled = uris.size > 1)
+                ) {
+                    PageCard(uri, i + 1, onEdit = { onEdit(i) }, onRemove = { onRemove(i) })
+                }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

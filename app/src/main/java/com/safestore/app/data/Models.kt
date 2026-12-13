@@ -20,6 +20,8 @@ data class VaultDoc(
     val expiry: Long?,      // UTC midnight of the expiry / due / warranty date
     val note: String,
     val favorite: Boolean,
+    /** Position chosen by dragging in the folder; null = never arranged (newest first). */
+    val order: Long? = null,
 )
 
 data class VaultFolder(
@@ -131,6 +133,7 @@ internal fun VaultData.toJsonBytes(): ByteArray {
                 .put("id", d.id).put("folderId", d.folderId).put("title", d.title)
                 .put("addedAt", d.addedAt).put("expiry", d.expiry ?: JSONObject.NULL)
                 .put("note", d.note).put("favorite", d.favorite)
+                .put("order", d.order ?: JSONObject.NULL)
                 .put("files", JSONArray().apply {
                     d.files.forEach { p ->
                         put(JSONObject().put("id", p.id).put("mime", p.mime)
@@ -173,6 +176,7 @@ internal fun parseVaultData(bytes: ByteArray): VaultData {
             expiry = if (d.isNull("expiry")) null else d.getLong("expiry"),
             note = d.optString("note"),
             favorite = d.optBoolean("favorite"),
+            order = if (d.has("order") && !d.isNull("order")) d.getLong("order") else null,
         )
     }
     val pwa = o.optJSONArray("passwords") ?: JSONArray()

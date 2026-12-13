@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -36,9 +38,30 @@ fun FolderScreen(
     }
     val scope = rememberCoroutineScope()
     val docs = remember(vault.data, folderId) {
-        vault.data.docs.filter { it.folderId == folderId }
-            .sortedWith(compareByDescending<VaultDoc> { it.favorite }.thenByDescending { it.addedAt })
+        val inFolder = vault.data.docs.filter { it.folderId == folderId }
+        if (inFolder.any { it.order != null }) {
+            // Arranged by dragging; documents added since then come first (newest on top).
+            inFolder.sortedWith(compareBy<VaultDoc> { it.order ?: -it.addedAt }.thenByDescending { it.addedAt })
+        } else {
+            inFolder.sortedWith(compareByDescending<VaultDoc> { it.favorite }.thenByDescending { it.addedAt })
+        }
     }
+    // Local copy that moves live while dragging; saved when the finger lifts.
+    val arranged = remember(docs) { mutableStateListOf<VaultDoc>().apply { addAll(docs) } }
+    fun moveDoc(a: Any, b: Any) {
+        val from = arranged.indexOfFirst { it.id == a }
+        val to = arranged.indexOfFirst { it.id == b }
+        if (from >= 0 && to >= 0) arranged.add(to, arranged.removeAt(from))
+    }
+    fun saveOrder() {
+        val ids = arranged.map { it.id }
+        if (ids != docs.map { it.id }) scope.launch { vault.reorderDocs(ids) }
+    }
+    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
+    val isDocKey: (Any) -> Boolean = { k -> arranged.any { it.id == k } }
+    val gridReorder = rememberGridReorder(gridState, isDocKey, ::moveDoc, ::saveOrder)
+    val listReorder = rememberListReorder(listState, vertical = true, isItem = isDocKey, onMove = ::moveDoc, onDrop = ::saveOrder)
     var menu by remember { mutableStateOf(false) }
     var grid by rememberSaveable { mutableStateOf(true) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -103,6 +126,7 @@ fun FolderScreen(
             }
         } else if (grid) {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(2),
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp,
@@ -112,13 +136,17 @@ fun FolderScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(docs.size, key = { docs[it].id }) { i ->
-                    val doc = docs[i]
-                    Box(Modifier.animateItem()) { DocGridCard(vault, doc) { onOpenDoc(doc.id) } }
+                items(arranged.size, key = { arranged[it].id }) { i ->
+                    val doc = arranged[i]
+                    Box(
+                        (if (gridReorder.isDragging(doc.id)) Modifier else Modifier.animateItem())
+                            .reorderable(gridReorder, doc.id, enabled = arranged.size > 1)
+                    ) { DocGridCard(vault, doc) { onOpenDoc(doc.id) } }
                 }
             }
         } else {
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp,
                     top = pad.calculateTopPadding() + 4.dp,
@@ -126,8 +154,11 @@ fun FolderScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(docs, key = { it.id }) { doc ->
-                    Box(Modifier.animateItem()) { DocCard(vault, doc, folder, showFolder = false) { onOpenDoc(doc.id) } }
+                items(arranged, key = { it.id }) { doc ->
+                    Box(
+                        (if (listReorder.isDragging(doc.id)) Modifier else Modifier.animateItem())
+                            .reorderable(listReorder, doc.id, enabled = arranged.size > 1)
+                    ) { DocCard(vault, doc, folder, showFolder = false) { onOpenDoc(doc.id) } }
                 }
             }
         }

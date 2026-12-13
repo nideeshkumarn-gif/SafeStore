@@ -405,6 +405,30 @@ class Vault(private val context: Context) {
     suspend fun updateDoc(id: String, transform: (VaultDoc) -> VaultDoc) =
         commit { d -> d.copy(docs = d.docs.map { if (it.id == id) transform(it) else it }) }
 
+    /** Saves a new page order (drag to rearrange) and refreshes the cover if page 1 changed. */
+    suspend fun reorderPages(docId: String, fileIds: List<String>) {
+        val doc = data.docs.find { it.id == docId } ?: return
+        val byId = doc.files.associateBy { it.id }
+        val files = fileIds.mapNotNull { byId[it] } + doc.files.filter { it.id !in fileIds }
+        if (files.map { it.id } == doc.files.map { it.id }) return
+        commit { d -> d.copy(docs = d.docs.map { if (it.id == docId) it.copy(files = files) else it }) }
+        val first = files.first()
+        if (first.id != doc.files.firstOrNull()?.id) withContext(Dispatchers.IO) {
+            val key = dek ?: return@withContext
+            runCatching {
+                val bytes = Crypto.decrypt(key, File(blobDir, "${first.id}.bin").readBytes())
+                if (!saveThumb(key, docId, first.mime, bytes)) File(thumbDir, "$docId.bin").delete()
+            }
+            thumbCache.remove(docId)
+        }
+    }
+
+    /** Saves the order of documents in a folder, as arranged by dragging. */
+    suspend fun reorderDocs(docIds: List<String>) {
+        val pos = docIds.withIndex().associate { (i, id) -> id to i.toLong() }
+        commit { d -> d.copy(docs = d.docs.map { doc -> pos[doc.id]?.let { doc.copy(order = it) } ?: doc }) }
+    }
+
     suspend fun deleteDoc(id: String) {
         val doc = data.docs.find { it.id == id } ?: return
         commit { d -> d.copy(docs = d.docs.filterNot { it.id == id }) }

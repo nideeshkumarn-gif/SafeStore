@@ -207,7 +207,7 @@ fun NewFolderTile(onClick: () -> Unit) {
 
 @Composable
 fun DocThumb(vault: Vault, doc: VaultDoc, modifier: Modifier = Modifier) {
-    val bmp by produceState<Bitmap?>(null, doc.id, doc.files.size) { value = vault.thumbnail(doc.id) }
+    val bmp by produceState<Bitmap?>(null, doc.id, doc.files.firstOrNull()?.id, doc.files.size) { value = vault.thumbnail(doc.id) }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) {
