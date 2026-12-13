@@ -357,7 +357,7 @@ private fun PageView(item: PageItem, onZoom: (Bitmap) -> Unit, onOpen: (DocFile)
                 ) {
                     Icon(Icons.Rounded.CropRotate, null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Rotate / crop", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    Text("Edit · enhance", style = MaterialTheme.typography.labelMedium, color = Color.White)
                 }
             }
         }

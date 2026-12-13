@@ -39,6 +39,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.safestore.app.data.Media
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -120,7 +124,12 @@ private fun moved(c: Crop, g: Grab, dx: Float, dy: Float): Crop {
 fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> Unit) {
     var working by remember(source) { mutableStateOf(source) }
     var resetTick by remember { mutableIntStateOf(0) }
-    var crop by remember(working, resetTick) { mutableStateOf(FullCrop) }
+    var turns by remember { mutableIntStateOf(0) }
+    var crop by remember(turns, resetTick) { mutableStateOf(FullCrop) }
+    // Optional enhance: keep the un-enhanced picture so "Original" can switch back.
+    var plain by remember(source) { mutableStateOf<Bitmap?>(null) }
+    var enhancing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val image = remember(working) { working.asImageBitmap() }
     val accent = MaterialTheme.colorScheme.primary
 
@@ -128,8 +137,31 @@ fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> 
         try {
             val m = Matrix().apply { postRotate(degrees) }
             working = Bitmap.createBitmap(working, 0, 0, working.width, working.height, m, true)
+            plain = plain?.let { Bitmap.createBitmap(it, 0, 0, it.width, it.height, m, true) }
+            turns += 1
         } catch (e: OutOfMemoryError) {
             // Image too large to rotate on this phone — keep the current one.
+        }
+    }
+
+    fun toggleEnhance() {
+        val before = plain
+        if (before != null) {
+            working = before
+            plain = null
+            return
+        }
+        if (enhancing) return
+        scope.launch {
+            enhancing = true
+            val out = withContext(Dispatchers.Default) {
+                try { Media.enhanceDocument(working) } catch (e: OutOfMemoryError) { null }
+            }
+            if (out != null) {
+                plain = working
+                working = out
+            }
+            enhancing = false
         }
     }
 
@@ -162,7 +194,7 @@ fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> 
                 ) {
                     IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, "Cancel", tint = Color.White) }
                     Text(
-                        "Rotate & crop",
+                        "Edit photo",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         modifier = Modifier.weight(1f),
@@ -256,17 +288,27 @@ fun ImageEditorDialog(source: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> 
                     }
                 }
 
-                // Tools sit right under the picture: Left / Reset / Right.
+                // Small tools right under the picture.
                 Row(
                     Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
                     EditorTool("Left", filled = false) { rotate(-90f) }
+                    EditorTool("Right", filled = false) { rotate(90f) }
+                    EditorTool(
+                        when {
+                            enhancing -> "Enhancing…"
+                            plain != null -> "Original"
+                            else -> "Enhance"
+                        },
+                        filled = false,
+                    ) { toggleEnhance() }
                     EditorTool("Reset", filled = true) {
                         working = source
+                        plain = null
+                        turns = 0
                         resetTick += 1
                     }
-                    EditorTool("Right", filled = false) { rotate(90f) }
                 }
             }
         }
@@ -279,7 +321,7 @@ private fun EditorTool(label: String, filled: Boolean, onClick: () -> Unit) {
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val shape = RoundedCornerShape(50)
     Box(
-        Modifier.pressScale(press, 0.94f).width(96.dp).height(48.dp).clip(shape)
+        Modifier.pressScale(press, 0.94f).height(34.dp).clip(shape)
             .then(
                 if (filled) Modifier.background(gold)
                 else Modifier.border(1.5.dp, gold, shape)
@@ -289,7 +331,8 @@ private fun EditorTool(label: String, filled: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             label,
-            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 14.dp),
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (filled) Color(0xFF2B1E05) else gold,
         )

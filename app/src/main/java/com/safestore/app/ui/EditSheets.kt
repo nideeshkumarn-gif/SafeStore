@@ -435,8 +435,8 @@ private fun PagesStrip(
             )
         }
         Text(
-            if (uris.size > 1) "Tap a photo to rotate or crop · hold and drag to reorder"
-            else "Tap a photo to rotate or crop it",
+            if (uris.size > 1) "Tap a photo to rotate, crop or enhance · hold and drag to reorder"
+            else "Tap a photo to rotate, crop or enhance it",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
