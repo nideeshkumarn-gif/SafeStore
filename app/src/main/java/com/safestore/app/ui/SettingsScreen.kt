@@ -135,7 +135,7 @@ fun SettingsScreen(vault: Vault, onBack: (() -> Unit)?) {
                     Icons.Rounded.AutoFixHigh, "Auto-enhance scans",
                     "Photos taken in SafeStore get whiter paper, darker text and no shadows. ID cards and coloured pages keep their colours.",
                     trailing = {
-                        Switch(checked = vault.autoEnhance, onCheckedChange = { vault.setAutoEnhance(it) })
+                        Switch(checked = vault.autoEnhance, onCheckedChange = { vault.changeAutoEnhance(it) })
                     },
                 )
             }

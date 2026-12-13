@@ -584,7 +584,7 @@ class Vault(private val context: Context) {
     var autoEnhance by mutableStateOf(settings.getBoolean("auto_enhance", true))
         private set
 
-    fun setAutoEnhance(on: Boolean) {
+    fun changeAutoEnhance(on: Boolean) {
         autoEnhance = on
         settings.edit().putBoolean("auto_enhance", on).apply()
     }
